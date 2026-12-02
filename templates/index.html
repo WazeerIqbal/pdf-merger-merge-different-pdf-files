@@ -1,48 +1,223 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-     <meta http-equiv="X-UA-Compatible" content="IE=edge">  
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF-Merger Merger Different PDF File, Merge Image, Merge Documents</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css"
-        integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Merger</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f4f5f7;
+      margin: 0;
+      padding: 24px 16px;
+      color: #222;
+    }
+    .card {
+      max-width: 560px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    p.hint { color: #666; font-size: 0.9rem; margin-top: -8px; }
+    .drop {
+      display: block;
+      border: 2px dashed #b5bac5;
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      color: #555;
+    }
+    .drop:hover { border-color: #4a6cf7; color: #4a6cf7; }
+    .drop input { display: none; }
+    ul { list-style: none; padding: 0; margin: 16px 0; }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid #e3e5ea;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #fafbfc;
+    }
+    li .name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    li .size { color: #888; font-size: 0.8rem; }
+    li button {
+      border: none;
+      background: #e8eaf0;
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    li button:hover { background: #d5d9e4; }
+    li button.remove { background: #fde2e2; }
+    li button.remove:hover { background: #f9c4c4; }
+    #merge-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #4a6cf7;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    #merge-btn:disabled { background: #a9b6f5; cursor: not-allowed; }
+    #message { margin-top: 12px; font-size: 0.9rem; min-height: 1.2em; }
+    #message.error { color: #c0392b; }
+    #message.ok { color: #1e8449; }
+  </style>
 </head>
-
 <body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-light">
-        <a class="navbar-brand" href="#">Mix Different PDF'S</a>
-        <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNavAltMarkup"
-            aria-controls="navbarNavAltMarkup" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNavAltMarkup">
-            <div class="navbar-nav">
-                <a class="nav-item nav-link active" href="#">PDF-MERGER<span class="sr-only">(current)</span></a>
-                <a class="nav-item nav-link" href="#">Home</a>
+  <div class="card">
+    <h1>PDF Merger</h1>
+    <p class="hint">Add 2 to 20 PDFs (10 MB each). Use the arrows to set the order.</p>
 
-            </div>
-        </div>
-    </nav>
-    <div class="container ">
+    <label class="drop">
+      <input type="file" id="file-input" accept="application/pdf,.pdf" multiple>
+      Click to add PDF files
+    </label>
 
-        <form method="post" action="/merge" enctype="multipart/form-data">
-            <div class="form-group mx-4" >
-                <label for="exampleFormControlFile1">Select the File</label>
-                <input type="file" class="form-control-file" name="pdfs" id="exampleFormControlFile1" multiple accept=".pdf">
-                <input class="btn btn-info my-2" type="submit" value="Submit">
-            </div>
-        </form>
-    </div>
+    <ul id="file-list"></ul>
 
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.12.9/dist/umd/popper.min.js"
-        integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q"
-        crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/js/bootstrap.min.js"
-        integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl"
-        crossorigin="anonymous"></script>
+    <button id="merge-btn" disabled>Merge PDFs</button>
+    <div id="message"></div>
+  </div>
+
+  <script>
+    const MAX_FILES = 20
+    const MAX_FILE_SIZE = 10 * 1024 * 1024
+
+    const input = document.getElementById('file-input')
+    const list = document.getElementById('file-list')
+    const mergeBtn = document.getElementById('merge-btn')
+    const message = document.getElementById('message')
+
+    let files = []
+
+    const formatSize = (bytes) =>
+      bytes < 1024 * 1024
+        ? (bytes / 1024).toFixed(0) + ' KB'
+        : (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+
+    const setMessage = (text, type = '') => {
+      message.textContent = text
+      message.className = type
+    }
+
+    const render = () => {
+      list.innerHTML = ''
+      files.forEach((file, index) => {
+        const li = document.createElement('li')
+
+        const name = document.createElement('span')
+        name.className = 'name'
+        name.textContent = `${index + 1}. ${file.name}`
+        name.title = file.name
+
+        const size = document.createElement('span')
+        size.className = 'size'
+        size.textContent = formatSize(file.size)
+
+        const up = document.createElement('button')
+        up.textContent = '↑'
+        up.disabled = index === 0
+        up.onclick = () => move(index, -1)
+
+        const down = document.createElement('button')
+        down.textContent = '↓'
+        down.disabled = index === files.length - 1
+        down.onclick = () => move(index, 1)
+
+        const remove = document.createElement('button')
+        remove.textContent = '✕'
+        remove.className = 'remove'
+        remove.onclick = () => {
+          files.splice(index, 1)
+          render()
+        }
+
+        li.append(name, size, up, down, remove)
+        list.appendChild(li)
+      })
+      mergeBtn.disabled = files.length < 2
+    }
+
+    const move = (index, direction) => {
+      const target = index + direction
+      if (target < 0 || target >= files.length) return
+      ;[files[index], files[target]] = [files[target], files[index]]
+      render()
+    }
+
+    input.addEventListener('change', () => {
+      setMessage('')
+      for (const file of input.files) {
+        const isPdf =
+          file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+        if (!isPdf) {
+          setMessage(`"${file.name}" is not a PDF and was skipped.`, 'error')
+          continue
+        }
+        if (file.size > MAX_FILE_SIZE) {
+          setMessage(`"${file.name}" is larger than 10 MB and was skipped.`, 'error')
+          continue
+        }
+        if (files.length >= MAX_FILES) {
+          setMessage(`You can merge at most ${MAX_FILES} files.`, 'error')
+          break
+        }
+        files.push(file)
+      }
+      input.value = '' // allow selecting the same file again later
+      render()
+    })
+
+    mergeBtn.addEventListener('click', async () => {
+      const formData = new FormData()
+      files.forEach(file => formData.append('pdfs', file))
+
+      mergeBtn.disabled = true
+      mergeBtn.textContent = 'Merging...'
+      setMessage('')
+
+      try {
+        const response = await fetch('/merge', { method: 'POST', body: formData })
+
+        if (!response.ok) {
+          throw new Error(await response.text())
+        }
+
+        const blob = await response.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'merged.pdf'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+
+        setMessage('Done! Your merged PDF has been downloaded.', 'ok')
+      } catch (error) {
+        setMessage(error.message || 'Something went wrong.', 'error')
+      } finally {
+        mergeBtn.textContent = 'Merge PDFs'
+        mergeBtn.disabled = files.length < 2
+      }
+    })
+
+    render()
+  </script>
 </body>
-
 </html>

@@ -1,23 +1,13 @@
-// const PDFMerger = require('pdf-merger-js');
-
-// var merger = new PDFMerger();
-
-// const mergerPdfs = async (p1,p2) => {
-//   await merger.add(p1);  //merge all pages. parameter is the path to file and filename.
-//   await merger.add(p1); // merge only page 2
-//   let d = new Date().getDate();
-//   await merger.save(`public/${d}.pdf`); //save under given name and reset the internal document
-//   return d;
-//   // Export the merged PDF as a nodejs Buffer
-//   // const mergedPdfBuffer = await merger.saveAsBuffer();
-//   // fs.writeSync('merged.pdf', mergedPdfBuffer);
-// };
-// module.exports = {mergerPdfs}
-const mergePdfs = async (p1, p2) => {
+// Merges any number of PDF files, in the order of the given paths.
+const mergePdfs = async (paths) => {
+  // pdf-merger-js is an ES module, so it is loaded with a dynamic import
   const { default: PDFMerger } = await import('pdf-merger-js')
   const merger = new PDFMerger() // a new merger for every request
-  await merger.add(p1)
-  await merger.add(p2)
+
+  for (const p of paths) {
+    await merger.add(p)
+  }
+
   return merger.saveAsBuffer()
 }
 
